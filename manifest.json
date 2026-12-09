@@ -1,14 +1,14 @@
 {
   "name": "Defuse Link",
-  "description": "Solve module / Save manual / Solve all + Knobs and Breaker alerts",
+  "description": "Bomb helper: solve modules from long-press, save manuals, Bomb Alerts (needy modules, Eye, Breaker).",
   "authors": [
     {
       "name": "helper"
     }
   ],
   "main": "index.js",
-  "hash": "66579917ad7b0b4f6f25d4d5204cd21a47cd69920e53148a75a86d526447c45e",
+  "hash": "0304b8e773d05e3075364b9773936a10d7b9938017a3b3f54296b850cecd9751",
   "vendetta": {
-    "icon": "ic_link"
+    "icon": "ic_message_edit"
   }
 }

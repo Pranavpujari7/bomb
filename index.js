@@ -13,7 +13,7 @@
     const { React, FluxDispatcher } = vendetta.metro.common;
     const { showToast } = vendetta.ui.toasts;
     const { showConfirmationAlert } = vendetta.ui.alerts;
-    try { showToast("Defuse Link plugin v84 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
+    try { showToast("Defuse Link plugin v85 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
     // only the NEWEST loaded copy of this plugin acts (two installed copies = every answer appeared 2-3 times)
     const G = typeof globalThis !== "undefined" ? globalThis : window;
     const token = {};
@@ -230,6 +230,16 @@
         const end = !live && /bomb (has )?detonated|bomb (has been |was )?defused/i.test(text);
         const urls = imagesOf(m).slice(0, 4);
         const key = m.id + (end ? ":end" : "");
+        // v85: every edit / new message of the live Bomb (Paimon posts a new one when a module is defused) -> THE EYE + BREAKER watcher
+        if ((live || /bomb|module|defused/i.test(text)) && urls.length && !end) {
+          const ekey = m.id + ":" + urls.map((u) => String(u).split("?")[0]).join("|");
+          if (!watched.has(ekey)) {
+            watched.add(ekey);
+            post("/eyewatch", { user: findByStoreName("UserStore").getCurrentUser().id, urls })
+              .then((j) => { if (j && j.text) showToast(j.text); })
+              .catch((e) => { watched.delete(ekey); });
+          }
+        }
         if (!(end || (live && urls.length)) || watched.has(key)) return;
         watched.add(key);
         try {

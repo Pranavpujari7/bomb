@@ -13,7 +13,7 @@
     const { React, FluxDispatcher } = vendetta.metro.common;
     const { showToast } = vendetta.ui.toasts;
     const { showConfirmationAlert } = vendetta.ui.alerts;
-    try { showToast("Defuse Link plugin v86 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
+    try { showToast("Defuse Link plugin v87 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
     // only the NEWEST loaded copy of this plugin acts (two installed copies = every answer appeared 2-3 times)
     const G = typeof globalThis !== "undefined" ? globalThis : window;
     const token = {};
@@ -223,9 +223,9 @@
     // v86: NEEDY POP-UPS, INSTANT. The bot tells the plugin which needy modules the bomb has (answer of /bombwatch); from then on the plugin
     // runs the timers ITSELF (no round trip): a toast + vibration at second 45 of 60 (Knobs) / 28 of 30 (Breaker, Eye, Pressure).
     const RN = (vendetta.metro.common && vendetta.metro.common.ReactNative) || {};
-    const VIB = { knobs: [0, 900], breaker: [0, 200, 250, 200], pressure: [0, 200, 250, 200, 250, 200], eye: [0, 700, 300, 700],
-                  bluescreen: [0, 800, 250, 800, 250, 800] };
-    const buzz = (k) => { try { RN.Vibration && RN.Vibration.vibrate(VIB[k] || [0, 500]); } catch (e) {} };
+    const VIB_ALL = [0, 400, 200, 400];   // v87: ONE vibration for every needy alert + Bluescreen (the pop-up text tells which module it is)
+    const VIB = {};
+    const buzz = (k) => { try { RN.Vibration && RN.Vibration.vibrate(VIB_ALL); } catch (e) {} };
     const DEF = { knobs: [45, 60, "🎛️ KNOBS", "direction due in ~15s: check the knob"], breaker: [28, 30, "🎚️ BREAKER", "can trip in ~2s: is it ON?"],
                   eye: [28, 30, "👁️ EYE", "can change in ~2s"], pressure: [28, 30, "🌡️ PRESSURE", "press Release Pressure NOW"] };
     const needyTimers = {};

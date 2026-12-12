@@ -1,13 +1,13 @@
 {
   "name": "Defuse Link",
-  "description": "Bomb helper: solve modules from long-press, save manuals, Bomb Alerts (needy modules, Eye, Breaker).",
+  "description": "Solve, save manuals and needy pop-ups for the bomb helper bot",
   "authors": [
     {
-      "name": "helper"
+      "name": "Me"
     }
   ],
   "main": "index.js",
-  "hash": "0304b8e773d05e3075364b9773936a10d7b9938017a3b3f54296b850cecd9751",
+  "hash": "88b65f4b8fcdb30f7cd6623bdfebdf9699e352d9a102d1726cf6146ebaef33b6",
   "vendetta": {
     "icon": "ic_message_edit"
   }

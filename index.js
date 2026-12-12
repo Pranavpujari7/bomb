@@ -13,7 +13,7 @@
     const { React, FluxDispatcher } = vendetta.metro.common;
     const { showToast } = vendetta.ui.toasts;
     const { showConfirmationAlert } = vendetta.ui.alerts;
-    try { showToast("Defuse Link plugin v85 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
+    try { showToast("Defuse Link plugin v86 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
     // only the NEWEST loaded copy of this plugin acts (two installed copies = every answer appeared 2-3 times)
     const G = typeof globalThis !== "undefined" ? globalThis : window;
     const token = {};
@@ -220,6 +220,40 @@
     }
     // v84: Bomb Alerts - the live Bomb message syncs the Knobs / Breaker alerts in the bot; boom / defused stops them
     const watched = new Set();
+    // v86: NEEDY POP-UPS, INSTANT. The bot tells the plugin which needy modules the bomb has (answer of /bombwatch); from then on the plugin
+    // runs the timers ITSELF (no round trip): a toast + vibration at second 45 of 60 (Knobs) / 28 of 30 (Breaker, Eye, Pressure).
+    const RN = (vendetta.metro.common && vendetta.metro.common.ReactNative) || {};
+    const VIB = { knobs: [0, 900], breaker: [0, 200, 250, 200], pressure: [0, 200, 250, 200, 250, 200], eye: [0, 700, 300, 700],
+                  bluescreen: [0, 800, 250, 800, 250, 800] };
+    const buzz = (k) => { try { RN.Vibration && RN.Vibration.vibrate(VIB[k] || [0, 500]); } catch (e) {} };
+    const DEF = { knobs: [45, 60, "🎛️ KNOBS", "direction due in ~15s: check the knob"], breaker: [28, 30, "🎚️ BREAKER", "can trip in ~2s: is it ON?"],
+                  eye: [28, 30, "👁️ EYE", "can change in ~2s"], pressure: [28, 30, "🌡️ PRESSURE", "press Release Pressure NOW"] };
+    const needyTimers = {};
+    const stopNeedy = () => { for (const k in needyTimers) { clearTimeout(needyTimers[k]); delete needyTimers[k]; } };
+    const startNeedy = (n) => {
+      stopNeedy();
+      if (!n || !n.kinds || !n.anchor) return;
+      for (const k of n.kinds) {
+        const row = (n.table && n.table[k]) || DEF[k];
+        if (!row) continue;
+        const [first, every, title, txt] = row;
+        const until = n.until || n.anchor + 15 * 60000;
+        let due = n.anchor + first * 1000;
+        const now = Date.now();
+        if (due < now - 150) due += Math.ceil((now - 150 - due) / (every * 1000)) * every * 1000;   // already past: next window, stay in step
+        const step = () => {
+          if (!alive() || due > until) return;
+          needyTimers[k] = setTimeout(() => {
+            buzz(k);
+            try { showToast(title + " " + txt); } catch (e) {}
+            due += every * 1000;
+            step();
+          }, Math.max(0, due - Date.now()));
+        };
+        step();
+      }
+    };
+    state.unpatches.push(() => stopNeedy());
     const watch = async (m) => {
       try {
         if (!alive() || !m || !m.id || !m.author || !m.author.bot) return;
@@ -230,6 +264,18 @@
         const end = !live && /bomb (has )?detonated|bomb (has been |was )?defused/i.test(text);
         const urls = imagesOf(m).slice(0, 4);
         const key = m.id + (end ? ":end" : "");
+        if (end) stopNeedy();
+        // v86: Bluescreen crashed -> pop-up + vibration the moment the message arrives, then the bot adds the module to power cycle
+        if (/screen crashed with error/i.test(text) && Date.now() - ts < 60000 && !watched.has(m.id + ":bs")) {
+          watched.add(m.id + ":bs");
+          const er = (text.match(/error(?: number)?\s*:?\s*(\d{4})/i) || [])[1] || "?";
+          const tm = text.match(/<t:(\d+)(?::\w)?>/);
+          const left = Math.max(0, Math.min(60, Math.round(tm ? Number(tm[1]) - Date.now() / 1000 : 60 - (Date.now() - ts) / 1000)));
+          buzz("bluescreen");
+          try { showToast("💻 BLUESCREEN CRASHED - error " + er + " - Power Cycle in ~" + left + "s!"); } catch (e) {}
+          post("/bluescreen", { user: findByStoreName("UserStore").getCurrentUser().id, text, ts })
+            .then((j) => { if (j && j.text) showToast(j.text); }).catch(() => {});
+        }
         // v85: every edit / new message of the live Bomb (Paimon posts a new one when a module is defused) -> THE EYE + BREAKER watcher
         if ((live || /bomb|module|defused/i.test(text)) && urls.length && !end) {
           const ekey = m.id + ":" + urls.map((u) => String(u).split("?")[0]).join("|");
@@ -245,6 +291,7 @@
         try {
           const j = await post("/bombwatch", { user: findByStoreName("UserStore").getCurrentUser().id, text, urls, ts, end });
           if (j.retry) watched.delete(key);
+          if (j.needy) startNeedy(j.needy);
           if (j.text) showToast(j.text);
         } catch (e) { watched.delete(key); fail(e); }
       } catch (e) {}

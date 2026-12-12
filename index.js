@@ -13,7 +13,7 @@
     const { React, FluxDispatcher } = vendetta.metro.common;
     const { showToast } = vendetta.ui.toasts;
     const { showConfirmationAlert } = vendetta.ui.alerts;
-    try { showToast("Defuse Link plugin v87 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
+    try { showToast("Defuse Link plugin v88 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
     // only the NEWEST loaded copy of this plugin acts (two installed copies = every answer appeared 2-3 times)
     const G = typeof globalThis !== "undefined" ? globalThis : window;
     const token = {};
@@ -228,6 +228,25 @@
     const buzz = (k) => { try { RN.Vibration && RN.Vibration.vibrate(VIB_ALL); } catch (e) {} };
     const DEF = { knobs: [45, 60, "🎛️ KNOBS", "direction due in ~15s: check the knob"], breaker: [28, 30, "🎚️ BREAKER", "can trip in ~2s: is it ON?"],
                   eye: [28, 30, "👁️ EYE", "can change in ~2s"], pressure: [28, 30, "🌡️ PRESSURE", "press Release Pressure NOW"] };
+    // v88: a real pop-up with an OK button (not a toast). Needy alerts that are due at the same moment (Breaker + Eye + Pressure all at 28 s)
+    // come as ONE pop-up listing all of them; a new pop-up replaces an old one that is still open.
+    let dismissAlert = null;
+    try { dismissAlert = (findByProps("openAlert", "dismissAlert") || {}).dismissAlert; } catch (e) {}
+    const popup = (title, text) => {
+      try { dismissAlert && dismissAlert("vendetta-confirmation-alert"); } catch (e) {}
+      try { showConfirmationAlert({ title, content: text, confirmText: "OK", onConfirm: () => {} }); }
+      catch (e) { try { showToast(title + " " + text); } catch (e2) {} }
+    };
+    let pend = [], pendTimer = null;
+    const needyPop = (line) => {
+      pend.push(line);
+      if (pendTimer) return;
+      pendTimer = setTimeout(() => {
+        const lines = pend; pend = []; pendTimer = null;
+        buzz();
+        popup(lines.length > 1 ? "⚠️ NEEDY MODULES" : "⚠️ NEEDY MODULE", lines.join("\n"));
+      }, 40);
+    };
     const needyTimers = {};
     const stopNeedy = () => { for (const k in needyTimers) { clearTimeout(needyTimers[k]); delete needyTimers[k]; } };
     const startNeedy = (n) => {
@@ -244,8 +263,7 @@
         const step = () => {
           if (!alive() || due > until) return;
           needyTimers[k] = setTimeout(() => {
-            buzz(k);
-            try { showToast(title + " " + txt); } catch (e) {}
+            needyPop(title + ": " + txt);
             due += every * 1000;
             step();
           }, Math.max(0, due - Date.now()));
@@ -271,10 +289,11 @@
           const er = (text.match(/error(?: number)?\s*:?\s*(\d{4})/i) || [])[1] || "?";
           const tm = text.match(/<t:(\d+)(?::\w)?>/);
           const left = Math.max(0, Math.min(60, Math.round(tm ? Number(tm[1]) - Date.now() / 1000 : 60 - (Date.now() - ts) / 1000)));
-          buzz("bluescreen");
-          try { showToast("💻 BLUESCREEN CRASHED - error " + er + " - Power Cycle in ~" + left + "s!"); } catch (e) {}
+          const head = "BLUESCREEN CRASHED - error " + er + " - Power Cycle in ~" + left + "s!";
+          buzz();
+          popup("💻 BLUESCREEN", head);
           post("/bluescreen", { user: findByStoreName("UserStore").getCurrentUser().id, text, ts })
-            .then((j) => { if (j && j.text) showToast(j.text); }).catch(() => {});
+            .then((j) => { if (j && j.text) popup("💻 BLUESCREEN", head + "\n" + j.text); }).catch(() => {});
         }
         // v85: every edit / new message of the live Bomb (Paimon posts a new one when a module is defused) -> THE EYE + BREAKER watcher
         if ((live || /bomb|module|defused/i.test(text)) && urls.length && !end) {

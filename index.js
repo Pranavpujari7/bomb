@@ -13,7 +13,7 @@
     const { React, FluxDispatcher } = vendetta.metro.common;
     const { showToast } = vendetta.ui.toasts;
     const { showConfirmationAlert } = vendetta.ui.alerts;
-    try { showToast("Defuse Link plugin v88 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
+    try { showToast("Defuse Link plugin v89 loaded"); } catch (e) {}   // if you do NOT see this toast after restarting Kettu, the OLD plugin is still running (change the hash in manifest.json)
     // only the NEWEST loaded copy of this plugin acts (two installed copies = every answer appeared 2-3 times)
     const G = typeof globalThis !== "undefined" ? globalThis : window;
     const token = {};
@@ -253,6 +253,7 @@
       stopNeedy();
       if (!n || !n.kinds || !n.anchor) return;
       for (const k of n.kinds) {
+        if (k === "breaker" || k === "eye") continue;   // v89: Breaker + Eye pop up when they CHANGE (the bot's /eyewatch answer), not at a timer
         const row = (n.table && n.table[k]) || DEF[k];
         if (!row) continue;
         const [first, every, title, txt] = row;
@@ -301,7 +302,10 @@
           if (!watched.has(ekey)) {
             watched.add(ekey);
             post("/eyewatch", { user: findByStoreName("UserStore").getCurrentUser().id, urls })
-              .then((j) => { if (j && j.text) showToast(j.text); })
+              .then((j) => {
+                if (j && j.pop && j.pop.length) { buzz(); popup("⚠️ CHANGED", j.pop.join("\n")); }   // v89: eye opened / new word, breaker OFF
+                if (j && j.text) showToast(j.text);
+              })
               .catch((e) => { watched.delete(ekey); });
           }
         }
